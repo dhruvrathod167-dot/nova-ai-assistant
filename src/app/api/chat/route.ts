@@ -9,15 +9,90 @@ interface OpenRouterMessage {
   content: string;
 }
 
+class OpenRouterProviderError extends Error {
+  statusCode: number;
+
+  constructor(message: string, statusCode: number) {
+    super(message);
+    this.name = 'OpenRouterProviderError';
+    this.statusCode = statusCode;
+  }
+}
+
+function extractMessageText(content: unknown): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (
+          part &&
+          typeof part === 'object' &&
+          'text' in part &&
+          typeof (part as { text?: unknown }).text === 'string'
+        ) {
+          return (part as { text: string }).text;
+        }
+        return '';
+      })
+      .join('');
+  }
+  return '';
+}
+
+function parseProviderErrorMessage(rawText: string, status: number): string {
+  try {
+    const parsed = JSON.parse(rawText) as {
+      error?: { message?: unknown } | string;
+      message?: unknown;
+    };
+    if (
+      parsed.error &&
+      typeof parsed.error === 'object' &&
+      typeof parsed.error.message === 'string' &&
+      parsed.error.message.trim()
+    ) {
+      return parsed.error.message.trim();
+    }
+    if (typeof parsed.error === 'string' && parsed.error.trim()) {
+      return parsed.error.trim();
+    }
+    if (typeof parsed.message === 'string' && parsed.message.trim()) {
+      return parsed.message.trim();
+    }
+  } catch {
+    /* ignore non-JSON upstream body */
+  }
+
+  switch (status) {
+    case 401:
+      return 'OpenRouter authentication failed (invalid OPENROUTER_API_KEY).';
+    case 402:
+      return 'OpenRouter account has insufficient credits for this model.';
+    case 404:
+      return 'Configured OpenRouter model was not found.';
+    case 429:
+      return 'OpenRouter rate limit reached. Please retry in a moment.';
+    default:
+      return `OpenRouter request failed with status ${status}.`;
+  }
+}
+
 async function callOpenRouterAI(
   messages: OpenRouterMessage[],
   model: string,
   temperature: number,
-  maxTokens: number
+  maxTokens: number,
+  refererOrigin: string
 ): Promise<string> {
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
-    throw new Error('OpenRouter API key is not configured');
+    throw new OpenRouterProviderError(
+      'OpenRouter API key is not configured. Set OPENROUTER_API_KEY in Render Environment Variables.',
+      503
+    );
   }
 
   const controller = new AbortController();
@@ -31,9 +106,7 @@ async function callOpenRouterAI(
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
-          'HTTP-Referer':
-            process.env.NEXTAUTH_URL ||
-            'https://nova-ai-assistant-3.onrender.com',
+          'HTTP-Referer': refererOrigin,
           'X-Title': 'NOVA AI',
         },
         body: JSON.stringify({
@@ -54,30 +127,59 @@ async function callOpenRouterAI(
     console.log('OpenRouter status:', response.status, 'model:', model);
 
     if (!response.ok) {
-      throw new Error(`OpenRouter status: ${response.status}`);
+      const safeDetail = parseProviderErrorMessage(rawText, response.status);
+      const mappedStatus =
+        response.status === 401 || response.status === 429
+          ? response.status
+          : response.status >= 500
+            ? 502
+            : 502;
+      throw new OpenRouterProviderError(safeDetail, mappedStatus);
     }
 
     let data: {
-      choices?: Array<{ message?: { content?: string } }>;
+      error?: { message?: string };
+      choices?: Array<{ message?: { content?: unknown } }>;
     };
     try {
       data = JSON.parse(rawText);
     } catch {
-      throw new Error(`OpenRouter status: ${response.status} (invalid JSON)`);
+      throw new OpenRouterProviderError(
+        `OpenRouter returned invalid JSON (status ${response.status}).`,
+        502
+      );
     }
 
-    const content = data?.choices?.[0]?.message?.content;
+    if (data?.error?.message) {
+      throw new OpenRouterProviderError(data.error.message, 502);
+    }
+
+    const content = extractMessageText(data?.choices?.[0]?.message?.content).trim();
     if (!content) {
-      throw new Error(`OpenRouter status: ${response.status} (empty content)`);
+      throw new OpenRouterProviderError(
+        'OpenRouter returned an empty response for this model.',
+        502
+      );
     }
 
     return content;
   } catch (error) {
     clearTimeout(timeoutId);
-    if (error instanceof Error && error.name === 'AbortError') {
-      throw new Error('OpenRouter request timed out');
+    if (error instanceof OpenRouterProviderError) {
+      throw error;
     }
-    throw error;
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new OpenRouterProviderError(
+        'AI request timed out after 45 seconds. Please try again.',
+        504
+      );
+    }
+    throw new OpenRouterProviderError(
+      error instanceof Error
+        ? `Unable to reach OpenRouter: ${error.message}`
+        : 'Unable to reach OpenRouter.',
+      502
+    );
   }
 }
 
@@ -92,7 +194,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json(
+        { detail: 'Invalid JSON request body' },
+        { status: 400 }
+      );
+    }
+
     const message = typeof body.message === 'string' ? body.message.trim() : '';
     const conversationId =
       typeof body.conversation_id === 'string'
@@ -141,21 +250,13 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (!conversation) {
-      conversation = await db.conversation.create({
-        data: {
-          title:
-            message.length > 30 ? `${message.substring(0, 27)}...` : message,
-          userId: user.id,
-        },
-      });
-    }
-
-    const priorMessages = await db.message.findMany({
-      where: { conversationId: conversation.id },
-      orderBy: { createdAt: 'asc' },
-      take: 20,
-    });
+    const priorMessages = conversation
+      ? await db.message.findMany({
+          where: { conversationId: conversation.id },
+          orderBy: { createdAt: 'asc' },
+          take: 20,
+        })
+      : [];
 
     const openRouterMessages: OpenRouterMessage[] = [
       { role: 'system', content: systemPrompt },
@@ -169,17 +270,34 @@ export async function POST(request: NextRequest) {
     ];
 
     console.log('Processing chat message:', {
-      conversationId: conversation.id,
+      conversationId: conversation?.id ?? 'new',
       userId: user.id,
       model: selectedModel,
     });
+
+    const refererOrigin =
+      process.env.NEXTAUTH_URL?.trim() ||
+      request.nextUrl.origin ||
+      'https://nova-ai-assistant-2.onrender.com';
 
     const aiResponse = await callOpenRouterAI(
       openRouterMessages,
       selectedModel,
       settings.temperature ?? 0.7,
-      settings.maxTokens ?? 1000
+      settings.maxTokens ?? 1000,
+      refererOrigin
     );
+
+    // Only create a new conversation once the AI response succeeds (avoids orphan empty chats)
+    if (!conversation) {
+      conversation = await db.conversation.create({
+        data: {
+          title:
+            message.length > 30 ? `${message.substring(0, 27)}...` : message,
+          userId: user.id,
+        },
+      });
+    }
 
     await db.message.create({
       data: {
@@ -217,6 +335,8 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Chat error:', error);
+    const statusCode =
+      error instanceof OpenRouterProviderError ? error.statusCode : 500;
     const errorMessage =
       error instanceof Error ? error.message : 'Unknown error occurred';
 
@@ -227,7 +347,7 @@ export async function POST(request: NextRequest) {
         detail: errorMessage,
         content: `⚠️ **Error:** ${errorMessage}`,
       },
-      { status: 500 }
+      { status: statusCode }
     );
   }
 }

@@ -25,6 +25,7 @@ export async function GET() {
       timestamp,
       message: healthy ? 'Service is healthy' : 'Service is up but database is unavailable',
       database,
+      openrouter_configured: Boolean(process.env.OPENROUTER_API_KEY?.trim()),
       database_url_scheme: process.env.DATABASE_URL?.startsWith('file:')
         ? 'sqlite-file'
         : process.env.DATABASE_URL

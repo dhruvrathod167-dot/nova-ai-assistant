@@ -194,6 +194,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
 
     const controller = new AbortController();
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 55000);
     set({ isGenerating: true, abortController: controller });
 
     const clientUserMessage: Message = {
@@ -238,6 +243,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       const response = await fetch(`${getApiUrl()}/api/chat`, {
         method: 'POST',
+        credentials: 'include',
         headers: authHeaders(token, true),
         body: JSON.stringify(requestBody),
         signal: controller.signal,
@@ -246,7 +252,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (!response.ok) {
         let errText = `HTTP error ${response.status}`;
         try {
-          const errData = await response.json();
+          const text = await response.text();
+          const errData = text ? JSON.parse(text) : {};
           errText = errData.detail || errData.error || errText;
         } catch {
           /* ignore */
@@ -284,22 +291,33 @@ export const useChatStore = create<ChatState>((set, get) => ({
       set({ uploadedFiles: [] });
     } catch (err: unknown) {
       const error = err as { name?: string; message?: string };
-      if (error.name === 'AbortError') {
-        console.log('Generation aborted');
+      if (error.name === 'AbortError' && !timedOut) {
+        set((state) => ({
+          messages: state.messages.map((m) =>
+            m.id === clientAssistantMessage.id
+              ? { ...m, content: 'Generation stopped.' }
+              : m
+          ),
+        }));
       } else {
+        const displayMsg =
+          error.name === 'AbortError' && timedOut
+            ? 'Request timed out waiting for AI response. Please try again.'
+            : error.message || 'Connection lost';
         console.error('Chat failed:', err);
         set((state) => ({
           messages: state.messages.map((m) =>
             m.id === clientAssistantMessage.id
               ? {
                   ...m,
-                  content: `⚠️ **Error:** ${error.message || 'Connection lost'}`,
+                  content: `⚠️ **Error:** ${displayMsg}`,
                 }
               : m
           ),
         }));
       }
     } finally {
+      clearTimeout(timeoutId);
       set({ isGenerating: false, abortController: null });
     }
   },
@@ -385,9 +403,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
   updateSettings: async (settingsPatch) => {
     const token = useAuthStore.getState().token;
     if (!token) return;
+    const prevSettings = get().settings;
+    if (prevSettings) {
+      set({ settings: { ...prevSettings, ...settingsPatch } });
+    }
     try {
       const response = await fetch(`${getApiUrl()}/api/settings`, {
         method: 'PATCH',
+        credentials: 'include',
         headers: authHeaders(token, true),
         body: JSON.stringify(settingsPatch),
       });
@@ -406,9 +429,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
             success: settings.success,
           },
         });
+      } else if (prevSettings) {
+        set({ settings: prevSettings });
       }
     } catch (err) {
       console.error('Failed to update settings', err);
+      if (prevSettings) {
+        set({ settings: prevSettings });
+      }
     }
   },
 

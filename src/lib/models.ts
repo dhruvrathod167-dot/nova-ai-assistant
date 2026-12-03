@@ -1,6 +1,6 @@
 /**
  * Configured OpenRouter models for NOVA AI.
- * Keep in sync with the project's configured OpenRouter model IDs — do not invent IDs.
+ * Verified against OpenRouter /api/v1/models — do not invent IDs.
  */
 
 export type OpenRouterModel = {
@@ -18,10 +18,37 @@ export const OPENROUTER_MODELS: OpenRouterModel[] = [
     id: 'openai/gpt-4o-mini',
     name: 'GPT-4o Mini',
     provider: 'OpenRouter',
-    description: "OpenAI's efficient model",
+    description: "OpenAI's fast, cost-efficient GPT-4o model",
     category: 'general',
     is_free: false,
-    supports_images: false,
+    supports_images: true,
+  },
+  {
+    id: 'openai/gpt-4o',
+    name: 'GPT-4o',
+    provider: 'OpenRouter',
+    description: "OpenAI's flagship multimodal GPT-4o model",
+    category: 'general',
+    is_free: false,
+    supports_images: true,
+  },
+  {
+    id: 'openai/gpt-4.1-mini',
+    name: 'GPT-4.1 Mini',
+    provider: 'OpenRouter',
+    description: "OpenAI's balanced GPT-4.1 mini model",
+    category: 'general',
+    is_free: false,
+    supports_images: true,
+  },
+  {
+    id: 'openai/gpt-4.1',
+    name: 'GPT-4.1',
+    provider: 'OpenRouter',
+    description: "OpenAI's advanced GPT-4.1 reasoning and coding model",
+    category: 'coding',
+    is_free: false,
+    supports_images: true,
   },
 ];
 
