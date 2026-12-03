@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { ensureDb } from '@/lib/ensure-db';
+import { resolveOpenRouterApiKey } from '@/lib/models';
 
 export async function GET() {
   const timestamp = new Date().toISOString();
@@ -19,13 +20,15 @@ export async function GET() {
 
   const healthy = database === 'ok';
 
+  const openrouter = resolveOpenRouterApiKey();
   return NextResponse.json(
     {
       status: healthy ? 'ok' : 'degraded',
       timestamp,
       message: healthy ? 'Service is healthy' : 'Service is up but database is unavailable',
       database,
-      openai_configured: Boolean(process.env.OPENAI_API_KEY?.trim()),
+      openrouter_configured: Boolean(openrouter.key),
+      openrouter_key_source: openrouter.source,
       database_url_scheme: process.env.DATABASE_URL?.startsWith('file:')
         ? 'sqlite-file'
         : process.env.DATABASE_URL

@@ -239,8 +239,8 @@ model UserSettings {
   systemPrompt    String?  @default("You are NOVA AI, a professional general-purpose AI assistant. Answer clearly, explain technical topics accurately, write and debug code, summarize documents, and follow user instructions. Admit uncertainty instead of inventing facts.")
   temperature      Float?   @default(0.7)
   maxTokens        Int?     @default(1000)
-  aiProvider       String?  @default("openai")
-  aiModel          String?  @default("gpt-4o-mini")
+  aiProvider       String?  @default("openrouter")
+  aiModel          String?  @default("openai/gpt-4o-mini")
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 }

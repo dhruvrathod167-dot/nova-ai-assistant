@@ -184,7 +184,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   sendMessage: async (content) => {
     let convId = get().currentConversationId;
-    const token = useAuthStore.getState().token;
+    const token =
+      useAuthStore.getState().token ||
+      (typeof window !== 'undefined'
+        ? localStorage.getItem('nova_auth_token')
+        : null);
     if (!token) {
       throw new Error('Authentication required. Please sign in to use NOVA AI.');
     }
@@ -257,6 +261,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
           errText = errData.detail || errData.error || errText;
         } catch {
           /* ignore */
+        }
+        if (response.status === 401 && !errText.toLowerCase().includes('openrouter')) {
+          // User session JWT expired or became invalid after a deploy; reset cleanly to Sign In
+          useAuthStore.getState().logout();
+          useAuthStore.getState().setError(errText);
         }
         throw new Error(errText);
       }
