@@ -1,9 +1,8 @@
 /**
- * Configured OpenRouter models for NOVA AI.
- * Verified against OpenRouter /api/v1/models — do not invent IDs.
+ * Configured OpenAI models for NOVA AI.
  */
 
-export type OpenRouterModel = {
+export type OpenAIModel = {
   id: string;
   name: string;
   provider: string;
@@ -13,38 +12,38 @@ export type OpenRouterModel = {
   supports_images: boolean;
 };
 
-export const OPENROUTER_MODELS: OpenRouterModel[] = [
+export const OPENAI_MODELS: OpenAIModel[] = [
   {
-    id: 'openai/gpt-4o-mini',
+    id: 'gpt-4o-mini',
     name: 'GPT-4o Mini',
-    provider: 'OpenRouter',
+    provider: 'OpenAI',
     description: "OpenAI's fast, cost-efficient GPT-4o model",
     category: 'general',
     is_free: false,
     supports_images: true,
   },
   {
-    id: 'openai/gpt-4o',
+    id: 'gpt-4o',
     name: 'GPT-4o',
-    provider: 'OpenRouter',
+    provider: 'OpenAI',
     description: "OpenAI's flagship multimodal GPT-4o model",
     category: 'general',
     is_free: false,
     supports_images: true,
   },
   {
-    id: 'openai/gpt-4.1-mini',
+    id: 'gpt-4.1-mini',
     name: 'GPT-4.1 Mini',
-    provider: 'OpenRouter',
+    provider: 'OpenAI',
     description: "OpenAI's balanced GPT-4.1 mini model",
     category: 'general',
     is_free: false,
     supports_images: true,
   },
   {
-    id: 'openai/gpt-4.1',
+    id: 'gpt-4.1',
     name: 'GPT-4.1',
-    provider: 'OpenRouter',
+    provider: 'OpenAI',
     description: "OpenAI's advanced GPT-4.1 reasoning and coding model",
     category: 'coding',
     is_free: false,
@@ -53,20 +52,20 @@ export const OPENROUTER_MODELS: OpenRouterModel[] = [
 ];
 
 export const DEFAULT_MODEL =
-  process.env.OPENROUTER_MODEL?.trim() || 'openai/gpt-4o-mini';
+  process.env.OPENAI_MODEL?.trim().replace(/^openai\//, '') || 'gpt-4o-mini';
 
-export function getAvailableModels(): OpenRouterModel[] {
-  const models = [...OPENROUTER_MODELS];
-  const envModel = process.env.OPENROUTER_MODEL?.trim();
+export function getAvailableModels(): OpenAIModel[] {
+  const models = [...OPENAI_MODELS];
+  const envModel = process.env.OPENAI_MODEL?.trim().replace(/^openai\//, '');
 
   if (envModel && !models.some((m) => m.id === envModel)) {
     models.unshift({
       id: envModel,
       name: envModel,
-      provider: 'OpenRouter',
-      description: 'Configured via OPENROUTER_MODEL',
+      provider: 'OpenAI',
+      description: 'Configured via OPENAI_MODEL',
       category: 'general',
-      is_free: envModel.endsWith(':free'),
+      is_free: false,
       supports_images: false,
     });
   }
@@ -79,15 +78,24 @@ export function getDefaultModel(): string {
   if (models.some((m) => m.id === DEFAULT_MODEL)) {
     return DEFAULT_MODEL;
   }
-  return models[0]?.id || 'openai/gpt-4o-mini';
+  return models[0]?.id || 'gpt-4o-mini';
 }
 
-export function getModelById(modelId: string): OpenRouterModel | undefined {
+export function getModelById(modelId: string): OpenAIModel | undefined {
   return getAvailableModels().find((m) => m.id === modelId);
 }
 
 export function isValidModel(modelId: string): boolean {
   return Boolean(getModelById(modelId));
+}
+
+/** Normalize legacy provider-prefixed IDs (e.g. "openai/gpt-4o-mini" -> "gpt-4o-mini"). */
+export function normalizeModelId(modelId?: string | null): string {
+  if (!modelId || typeof modelId !== 'string') {
+    return getDefaultModel();
+  }
+  const stripped = modelId.trim().replace(/^openai\//, '');
+  return isValidModel(stripped) ? stripped : getDefaultModel();
 }
 
 export function getModelDisplayName(modelId: string): string {

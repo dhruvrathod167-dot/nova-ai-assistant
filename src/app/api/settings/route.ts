@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/auth';
-import { getDefaultModel } from '@/lib/models';
+import { getDefaultModel, normalizeModelId } from '@/lib/models';
 import { ensureDb } from '@/lib/ensure-db';
 
 function serializeSettings(
@@ -15,13 +15,14 @@ function serializeSettings(
   user: { id: string; email: string },
   theme: 'dark' | 'light' = 'dark'
 ) {
+  const model = normalizeModelId(settings.aiModel);
   return {
     success: true,
     theme,
     provider: (settings.aiProvider === 'ollama' ? 'ollama' : 'openai') as
       | 'ollama'
       | 'openai',
-    model: settings.aiModel || getDefaultModel(),
+    model,
     temperature: settings.temperature ?? 0.7,
     max_tokens: settings.maxTokens ?? 1000,
     system_prompt: settings.systemPrompt,
@@ -29,8 +30,8 @@ function serializeSettings(
     user_id: user.id,
     settings: {
       theme,
-      provider: settings.aiProvider || 'openrouter',
-      model: settings.aiModel || getDefaultModel(),
+      provider: settings.aiProvider === 'ollama' ? 'ollama' : 'openai',
+      model,
       temperature: settings.temperature ?? 0.7,
       max_tokens: settings.maxTokens ?? 1000,
       system_prompt: settings.systemPrompt,
@@ -44,7 +45,7 @@ async function getOrCreateSettings(userId: string) {
     settings = await db.userSettings.create({
       data: {
         userId,
-        aiProvider: 'openrouter',
+        aiProvider: 'openai',
         aiModel: getDefaultModel(),
         temperature: 0.7,
         maxTokens: 1000,
@@ -92,10 +93,13 @@ export async function PATCH(request: NextRequest) {
         aiProvider:
           body.provider === 'ollama'
             ? 'ollama'
-            : body.provider === 'openai' || body.provider === 'openrouter'
-              ? 'openrouter'
+            : body.provider === 'openai'
+              ? 'openai'
               : undefined,
-        aiModel: typeof body.model === 'string' ? body.model : undefined,
+        aiModel:
+          typeof body.model === 'string'
+            ? normalizeModelId(body.model)
+            : undefined,
         temperature:
           typeof body.temperature === 'number' ? body.temperature : undefined,
         maxTokens:

@@ -80,7 +80,7 @@ export async function POST(request: NextRequest) {
         passwordHash,
         settings: {
           create: {
-            aiProvider: 'openrouter',
+            aiProvider: 'openai',
             aiModel: getDefaultModel(),
             temperature: 0.7,
             maxTokens: 1000,

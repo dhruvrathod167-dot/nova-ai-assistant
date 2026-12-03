@@ -173,7 +173,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                   <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
                     {provider === 'ollama' 
                       ? "Requires Ollama to be running on localhost:11434 with models pre-downloaded." 
-                      : "Uses OpenAI API configurations defined in backend environment."}
+                      : "Uses OPENAI_API_KEY configured on the backend server."}
                   </p>
                 </div>
               </div>
@@ -198,7 +198,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                       type="text"
                       value={model}
                       onChange={(e) => setModel(e.target.value)}
-                      placeholder="e.g. llama3, mistral, gpt-4o"
+                      placeholder="e.g. gpt-4o-mini, gpt-4o, gpt-4.1-mini"
                       className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-nova-accent transition"
                     />
                   )}

@@ -54,8 +54,8 @@ export function ensureDb(): Promise<void> {
           "systemPrompt" TEXT DEFAULT 'You are NOVA AI, a professional general-purpose AI assistant. Answer clearly, explain technical topics accurately, write and debug code, summarize documents, and follow user instructions. Admit uncertainty instead of inventing facts.',
           "temperature" REAL DEFAULT 0.7,
           "maxTokens" INTEGER DEFAULT 1000,
-          "aiProvider" TEXT DEFAULT 'openrouter',
-          "aiModel" TEXT DEFAULT 'openai/gpt-4o-mini',
+          "aiProvider" TEXT DEFAULT 'openai',
+          "aiModel" TEXT DEFAULT 'gpt-4o-mini',
           "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
           "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
           CONSTRAINT "UserSettings_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE

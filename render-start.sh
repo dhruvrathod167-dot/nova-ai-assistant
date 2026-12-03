@@ -11,7 +11,7 @@ const root = __dirname;
 
 console.log(`[NOVA AI] Starting server on ${HOST}:${PORT}`);
 console.log(`[NOVA AI] NODE_ENV: ${process.env.NODE_ENV}`);
-console.log(`[NOVA AI] OPENROUTER_API_KEY configured: ${Boolean(process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_API_KEY.trim())}`);
+console.log(`[NOVA AI] OPENAI_API_KEY configured: ${Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY.trim())}`);
 
 const serverPath = path.join(root, '.next', 'standalone', 'server.js');
 if (!fs.existsSync(serverPath)) {

@@ -28,8 +28,8 @@ class UserResponse(UserBase):
 # User Settings Schemas
 class UserSettingsBase(BaseModel):
     theme: str = "dark"
-    provider: str = "openrouter"
-    model: str = "nvidia/nemotron-3.5-lightning:free"
+    provider: str = "openai"
+    model: str = "gpt-4o-mini"
     temperature: float = 0.7
     max_tokens: int = 2048
     system_prompt: Optional[str] = None

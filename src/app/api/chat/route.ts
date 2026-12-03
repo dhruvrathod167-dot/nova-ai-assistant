@@ -1,183 +1,127 @@
+import OpenAI from 'openai';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/auth';
-import { getDefaultModel, isValidModel } from '@/lib/models';
+import { getDefaultModel, isValidModel, normalizeModelId } from '@/lib/models';
 import { ensureDb } from '@/lib/ensure-db';
 
-interface OpenRouterMessage {
+interface ChatMessageInput {
   role: 'system' | 'user' | 'assistant';
   content: string;
 }
 
-class OpenRouterProviderError extends Error {
+class OpenAIProviderError extends Error {
   statusCode: number;
 
   constructor(message: string, statusCode: number) {
     super(message);
-    this.name = 'OpenRouterProviderError';
+    this.name = 'OpenAIProviderError';
     this.statusCode = statusCode;
   }
 }
 
-function extractMessageText(content: unknown): string {
-  if (typeof content === 'string') {
-    return content;
-  }
-  if (Array.isArray(content)) {
-    return content
-      .map((part) => {
-        if (typeof part === 'string') return part;
-        if (
-          part &&
-          typeof part === 'object' &&
-          'text' in part &&
-          typeof (part as { text?: unknown }).text === 'string'
-        ) {
-          return (part as { text: string }).text;
-        }
-        return '';
-      })
-      .join('');
-  }
-  return '';
-}
-
-function parseProviderErrorMessage(rawText: string, status: number): string {
-  try {
-    const parsed = JSON.parse(rawText) as {
-      error?: { message?: unknown } | string;
-      message?: unknown;
-    };
-    if (
-      parsed.error &&
-      typeof parsed.error === 'object' &&
-      typeof parsed.error.message === 'string' &&
-      parsed.error.message.trim()
-    ) {
-      return parsed.error.message.trim();
-    }
-    if (typeof parsed.error === 'string' && parsed.error.trim()) {
-      return parsed.error.trim();
-    }
-    if (typeof parsed.message === 'string' && parsed.message.trim()) {
-      return parsed.message.trim();
-    }
-  } catch {
-    /* ignore non-JSON upstream body */
-  }
-
-  switch (status) {
-    case 401:
-      return 'OpenRouter authentication failed (invalid OPENROUTER_API_KEY).';
-    case 402:
-      return 'OpenRouter account has insufficient credits for this model.';
-    case 404:
-      return 'Configured OpenRouter model was not found.';
-    case 429:
-      return 'OpenRouter rate limit reached. Please retry in a moment.';
-    default:
-      return `OpenRouter request failed with status ${status}.`;
-  }
-}
-
-async function callOpenRouterAI(
-  messages: OpenRouterMessage[],
-  model: string,
-  temperature: number,
-  maxTokens: number,
-  refererOrigin: string
-): Promise<string> {
-  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+function getOpenAIClient(): OpenAI {
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
-    throw new OpenRouterProviderError(
-      'OpenRouter API key is not configured. Set OPENROUTER_API_KEY in Render Environment Variables.',
+    throw new OpenAIProviderError(
+      'OpenAI API key is not configured. Set OPENAI_API_KEY in Render Environment Variables.',
       503
     );
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 45000);
+  return new OpenAI({
+    apiKey,
+    baseURL: process.env.OPENAI_BASE_URL?.trim() || undefined,
+    timeout: 45_000,
+    maxRetries: 1,
+  });
+}
+
+async function callOpenAI(
+  messages: ChatMessageInput[],
+  model: string,
+  temperature: number,
+  maxTokens: number
+): Promise<string> {
+  const client = getOpenAIClient();
 
   try {
-    const response = await fetch(
-      'https://openrouter.ai/api/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-          'HTTP-Referer': refererOrigin,
-          'X-Title': 'NOVA AI',
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature,
-          max_tokens: maxTokens,
-          stream: false,
-        }),
-        signal: controller.signal,
-      }
-    );
+    const completion = await client.chat.completions.create({
+      model,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+      stream: false,
+    });
 
-    clearTimeout(timeoutId);
+    console.log('OpenAI completion OK, model:', completion.model || model);
 
-    const rawText = await response.text();
-    // Never log the API key or Authorization header — status only.
-    console.log('OpenRouter status:', response.status, 'model:', model);
-
-    if (!response.ok) {
-      const safeDetail = parseProviderErrorMessage(rawText, response.status);
-      const mappedStatus =
-        response.status === 401 || response.status === 429
-          ? response.status
-          : response.status >= 500
-            ? 502
-            : 502;
-      throw new OpenRouterProviderError(safeDetail, mappedStatus);
-    }
-
-    let data: {
-      error?: { message?: string };
-      choices?: Array<{ message?: { content?: unknown } }>;
-    };
-    try {
-      data = JSON.parse(rawText);
-    } catch {
-      throw new OpenRouterProviderError(
-        `OpenRouter returned invalid JSON (status ${response.status}).`,
-        502
-      );
-    }
-
-    if (data?.error?.message) {
-      throw new OpenRouterProviderError(data.error.message, 502);
-    }
-
-    const content = extractMessageText(data?.choices?.[0]?.message?.content).trim();
+    const content = completion.choices?.[0]?.message?.content?.trim();
     if (!content) {
-      throw new OpenRouterProviderError(
-        'OpenRouter returned an empty response for this model.',
+      throw new OpenAIProviderError(
+        'OpenAI returned an empty response for this model.',
         502
       );
     }
 
     return content;
   } catch (error) {
-    clearTimeout(timeoutId);
-    if (error instanceof OpenRouterProviderError) {
+    if (error instanceof OpenAIProviderError) {
       throw error;
     }
-    if (error instanceof Error && error.name === 'AbortError') {
-      throw new OpenRouterProviderError(
-        'AI request timed out after 45 seconds. Please try again.',
+
+    if (error instanceof OpenAI.APIConnectionTimeoutError) {
+      throw new OpenAIProviderError(
+        'OpenAI request timed out after 45 seconds. Please try again.',
         504
       );
     }
-    throw new OpenRouterProviderError(
-      error instanceof Error
-        ? `Unable to reach OpenRouter: ${error.message}`
-        : 'Unable to reach OpenRouter.',
+
+    if (error instanceof OpenAI.APIConnectionError) {
+      throw new OpenAIProviderError(
+        'Unable to reach OpenAI API. Please retry shortly.',
+        502
+      );
+    }
+
+    if (error instanceof OpenAI.APIError) {
+      const status = error.status ?? 502;
+      const code = error.code ?? '';
+      // Never log API keys — log status and code only.
+      console.error('OpenAI API error:', { status, code, model });
+
+      if (status === 401) {
+        throw new OpenAIProviderError(
+          'OpenAI authentication failed. Check that OPENAI_API_KEY is valid.',
+          401
+        );
+      }
+      if (status === 429) {
+        if (code === 'insufficient_quota') {
+          throw new OpenAIProviderError(
+            'OpenAI API quota exceeded or billing is not active on your OpenAI account.',
+            429
+          );
+        }
+        throw new OpenAIProviderError(
+          'OpenAI rate limit reached. Please retry in a moment.',
+          429
+        );
+      }
+      if (status === 404) {
+        throw new OpenAIProviderError(
+          `OpenAI model "${model}" is unavailable for this API key.`,
+          502
+        );
+      }
+      throw new OpenAIProviderError(
+        error.message || `OpenAI API returned status ${status}.`,
+        status >= 500 ? 502 : status
+      );
+    }
+
+    throw new OpenAIProviderError(
+      error instanceof Error ? error.message : 'OpenAI request failed.',
       502
     );
   }
@@ -210,7 +154,7 @@ export async function POST(request: NextRequest) {
           ? body.conversationId
           : null;
     const requestedModel =
-      typeof body.model === 'string' ? body.model.trim() : null;
+      typeof body.model === 'string' ? body.model.trim().replace(/^openai\//, '') : null;
 
     if (!message) {
       return NextResponse.json(
@@ -226,7 +170,7 @@ export async function POST(request: NextRequest) {
       settings = await db.userSettings.create({
         data: {
           userId: user.id,
-          aiProvider: 'openrouter',
+          aiProvider: 'openai',
           aiModel: getDefaultModel(),
           temperature: 0.7,
           maxTokens: 1000,
@@ -236,7 +180,7 @@ export async function POST(request: NextRequest) {
 
     const selectedModel =
       (requestedModel && isValidModel(requestedModel) && requestedModel) ||
-      (settings.aiModel && isValidModel(settings.aiModel) && settings.aiModel) ||
+      normalizeModelId(settings.aiModel) ||
       getDefaultModel();
 
     const systemPrompt =
@@ -258,7 +202,7 @@ export async function POST(request: NextRequest) {
         })
       : [];
 
-    const openRouterMessages: OpenRouterMessage[] = [
+    const openAiMessages: ChatMessageInput[] = [
       { role: 'system', content: systemPrompt },
       ...priorMessages.map((m) => ({
         role: (m.sender === 'assistant' ? 'assistant' : 'user') as
@@ -275,20 +219,14 @@ export async function POST(request: NextRequest) {
       model: selectedModel,
     });
 
-    const refererOrigin =
-      process.env.NEXTAUTH_URL?.trim() ||
-      request.nextUrl.origin ||
-      'https://nova-ai-assistant-2.onrender.com';
-
-    const aiResponse = await callOpenRouterAI(
-      openRouterMessages,
+    const aiResponse = await callOpenAI(
+      openAiMessages,
       selectedModel,
       settings.temperature ?? 0.7,
-      settings.maxTokens ?? 1000,
-      refererOrigin
+      settings.maxTokens ?? 1000
     );
 
-    // Only create a new conversation once the AI response succeeds (avoids orphan empty chats)
+    // Only create a new conversation once the OpenAI response succeeds
     if (!conversation) {
       conversation = await db.conversation.create({
         data: {
@@ -336,7 +274,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Chat error:', error);
     const statusCode =
-      error instanceof OpenRouterProviderError ? error.statusCode : 500;
+      error instanceof OpenAIProviderError ? error.statusCode : 500;
     const errorMessage =
       error instanceof Error ? error.message : 'Unknown error occurred';
 

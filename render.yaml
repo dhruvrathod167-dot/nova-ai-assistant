@@ -21,10 +21,10 @@ services:
         value: "https://nova-ai-assistant-2.onrender.com"
       - key: NEXT_PUBLIC_API_URL
         value: ""
-      - key: OPENROUTER_API_KEY
+      - key: OPENAI_API_KEY
         sync: false
-      - key: OPENROUTER_MODEL
-        value: "openai/gpt-4o-mini"
+      - key: OPENAI_MODEL
+        value: "gpt-4o-mini"
     healthCheck:
       path: /api/health
       interval: 30s
