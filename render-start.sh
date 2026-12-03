@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 
-const { spawn, execSync } = require('child_process');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 10000;
-const HOST = process.env.HOSTNAME || '0.0.0.0';
+// Always bind 0.0.0.0 — never use OS process.env.HOSTNAME (Linux container ID breaks Render proxy).
+const HOST = '0.0.0.0';
 const root = __dirname;
 
 console.log(`[NOVA AI] Starting server on ${HOST}:${PORT}`);
 console.log(`[NOVA AI] NODE_ENV: ${process.env.NODE_ENV}`);
+console.log(`[NOVA AI] OPENROUTER_API_KEY configured: ${Boolean(process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_API_KEY.trim())}`);
 
 const serverPath = path.join(root, '.next', 'standalone', 'server.js');
 if (!fs.existsSync(serverPath)) {
@@ -67,8 +69,12 @@ console.log(`[NOVA AI] DATABASE_URL=${DATABASE_URL}`);
 const standaloneDir = path.join(root, '.next', 'standalone');
 
 function copyRecursiveIfNeeded(src, dest) {
-  if (!fs.existsSync(src)) return;
-  fs.cpSync(src, dest, { recursive: true, force: true });
+  try {
+    if (!fs.existsSync(src)) return;
+    fs.cpSync(src, dest, { recursive: true, force: true });
+  } catch (err) {
+    console.warn(`[NOVA AI] Warning copying ${src}:`, err.message);
+  }
 }
 
 // Standalone server needs static assets + prisma schema beside server.js
@@ -78,28 +84,17 @@ copyRecursiveIfNeeded(
 );
 copyRecursiveIfNeeded(path.join(root, 'public'), path.join(standaloneDir, 'public'));
 
-const standalonePrismaDir = path.join(standaloneDir, 'prisma');
-if (!fs.existsSync(standalonePrismaDir)) {
-  fs.mkdirSync(standalonePrismaDir, { recursive: true });
-}
-const schemaSource = path.join(root, 'prisma', 'schema.prisma');
-if (fs.existsSync(schemaSource)) {
-  fs.copyFileSync(schemaSource, path.join(standalonePrismaDir, 'schema.prisma'));
-}
-
-// Safe schema sync — do NOT use --accept-data-loss (preserves users/chat history)
 try {
-  console.log('[NOVA AI] Running prisma db push (safe, no data-loss flag)...');
-  execSync('npx prisma db push --skip-generate', {
-    env: { ...process.env, DATABASE_URL },
-    stdio: 'inherit',
-    cwd: root,
-    timeout: 60000,
-  });
-  console.log('[NOVA AI] Database schema ready.');
+  const standalonePrismaDir = path.join(standaloneDir, 'prisma');
+  if (!fs.existsSync(standalonePrismaDir)) {
+    fs.mkdirSync(standalonePrismaDir, { recursive: true });
+  }
+  const schemaSource = path.join(root, 'prisma', 'schema.prisma');
+  if (fs.existsSync(schemaSource)) {
+    fs.copyFileSync(schemaSource, path.join(standalonePrismaDir, 'schema.prisma'));
+  }
 } catch (err) {
-  console.error('[NOVA AI] Warning: prisma db push failed:', err.message);
-  console.error('[NOVA AI] ensureDb() will create auth/chat tables via raw SQL on first request.');
+  console.warn('[NOVA AI] Warning copying Prisma schema:', err.message);
 }
 
 console.log(`[NOVA AI] Launching standalone server from ${standaloneDir}`);
@@ -115,6 +110,11 @@ const child = spawn('node', [serverPath], {
     NEXT_PUBLIC_API_URL: '',
   },
   stdio: 'inherit',
+});
+
+child.on('error', (err) => {
+  console.error('[NOVA AI] Failed to spawn standalone server:', err);
+  process.exit(1);
 });
 
 child.on('exit', (code) => process.exit(code || 0));
