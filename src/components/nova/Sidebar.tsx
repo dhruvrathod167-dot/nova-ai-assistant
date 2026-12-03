@@ -3,9 +3,18 @@
 import React, { useState } from 'react';
 import { useChatStore } from '@/stores/nova-chat';
 import { useAuthStore } from '@/stores/nova-auth';
-import { 
-  MessageSquare, Plus, Search, Trash2, Edit3, Check, X, 
-  Settings, LogOut, Moon, Sun
+import {
+  MessageSquare,
+  Plus,
+  Search,
+  Trash2,
+  Edit3,
+  Check,
+  X,
+  Settings,
+  LogOut,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { NovaLogo } from './NovaLogo';
 
@@ -15,11 +24,22 @@ interface SidebarProps {
   onCloseMobile: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ onOpenSettings, isOpenMobile, onCloseMobile }) => {
-  const { 
-    conversations, currentConversationId, selectConversation, 
-    createConversation, renameConversation, deleteConversation,
-    searchQuery, setSearchQuery, settings, updateSettings 
+export const Sidebar: React.FC<SidebarProps> = ({
+  onOpenSettings,
+  isOpenMobile,
+  onCloseMobile,
+}) => {
+  const {
+    conversations,
+    currentConversationId,
+    selectConversation,
+    createConversation,
+    renameConversation,
+    deleteConversation,
+    searchQuery,
+    setSearchQuery,
+    settings,
+    updateSettings,
   } = useChatStore();
   const { user, logout } = useAuthStore();
 
@@ -31,7 +51,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenSettings, isOpenMobile, 
     if (isOpenMobile) onCloseMobile();
   };
 
-  const handleStartRename = (id: string, currentTitle: string, e: React.MouseEvent) => {
+  const handleStartRename = (
+    id: string,
+    currentTitle: string,
+    e: React.MouseEvent
+  ) => {
     e.stopPropagation();
     setEditingId(id);
     setEditTitle(currentTitle);
@@ -73,49 +97,49 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenSettings, isOpenMobile, 
   );
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 text-gray-900 dark:text-gray-200">
-      
-      {/* Brand logo header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/10">
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-nova-accent shadow-md shadow-indigo-500/20">
-            <NovaLogo />
-          </div>
-          <span className="font-bold text-base tracking-wide text-gray-900 dark:text-white">NOVA AI</span>
+    <div className="flex flex-col h-full bg-[#F4F5F7] dark:bg-[#0F1115] border-r border-black/5 dark:border-white/[0.06] text-gray-900 dark:text-zinc-200">
+      <div className="flex items-center gap-2.5 px-4 py-4">
+        <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-nova-accent text-white shadow-sm shadow-nova-accent/20">
+          <NovaLogo />
+        </div>
+        <div className="min-w-0">
+          <span className="block text-[13px] font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+            NOVA AI
+          </span>
+          <span className="block text-[10px] text-zinc-500 dark:text-zinc-500">
+            Assistant
+          </span>
         </div>
       </div>
 
-      {/* Primary actions */}
-      <div className="p-4 flex flex-col gap-3">
+      <div className="px-3 pb-3 flex flex-col gap-2.5">
         <button
           onClick={handleNewChat}
-          className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-nova-accent hover:bg-nova-accent-hover text-white text-sm font-medium shadow-md shadow-indigo-500/10 active:scale-[0.98] transition-all duration-150"
+          className="flex items-center justify-center gap-2 w-full h-9 px-3 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-50 text-[13px] font-medium border border-zinc-200 dark:border-zinc-700 shadow-sm hover:bg-zinc-200 dark:hover:bg-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600 active:scale-[0.98] transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-nova-accent/25 focus:border-nova-accent/40"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4 text-zinc-900 dark:text-zinc-50" />
           New Chat
         </button>
 
-        {/* Search */}
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-400" />
           <input
             type="text"
-            placeholder="Search conversations..."
+            placeholder="Search chats"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-sm rounded-xl border border-gray-200 dark:border-gray-800 bg-chatbg-light dark:bg-chatbg-dark text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1.5 focus:ring-nova-accent/40 focus:border-nova-accent transition"
+            className="w-full h-9 pl-8 pr-3 text-[13px] rounded-lg border border-black/5 dark:border-white/[0.07] bg-white/80 dark:bg-white/[0.03] text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-nova-accent/25 focus:border-nova-accent/40 transition"
           />
         </div>
       </div>
 
-      {/* History scroll list */}
-      <div className="flex-1 overflow-y-auto px-3 py-1 flex flex-col gap-1">
-        <span className="px-2 py-1.5 text-xxs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-          Recent Chats
+      <div className="flex-1 overflow-y-auto px-2 pb-2 flex flex-col gap-0.5">
+        <span className="px-2.5 py-2 text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-400 dark:text-zinc-500">
+          Recent
         </span>
         {filteredConversations.length === 0 ? (
-          <div className="px-3 py-4 text-xs text-center text-gray-400 dark:text-gray-500">
-            No chats found
+          <div className="px-3 py-6 text-[12px] text-center text-zinc-400 dark:text-zinc-500">
+            No chats yet
           </div>
         ) : (
           filteredConversations.map((conv) => {
@@ -129,42 +153,47 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenSettings, isOpenMobile, 
                   selectConversation(conv.id);
                   if (isOpenMobile) onCloseMobile();
                 }}
-                className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm cursor-pointer border border-transparent transition active:scale-[0.99] duration-100 ${
+                className={`group flex items-center justify-between gap-1 px-2.5 h-9 rounded-lg text-[13px] cursor-pointer transition-colors duration-150 ${
                   isActive
-                    ? 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white font-medium border-gray-200 dark:border-gray-800'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/50'
+                    ? 'bg-white dark:bg-white/[0.07] text-zinc-900 dark:text-zinc-50 shadow-sm shadow-black/[0.03] ring-1 ring-black/5 dark:ring-white/[0.06]'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] hover:text-zinc-900 dark:hover:text-zinc-200'
                 }`}
               >
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <MessageSquare className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-nova-accent' : 'text-gray-400'}`} />
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <MessageSquare
+                    className={`w-3.5 h-3.5 flex-shrink-0 ${
+                      isActive
+                        ? 'text-nova-accent'
+                        : 'text-zinc-400 dark:text-zinc-500'
+                    }`}
+                  />
                   {isEditing ? (
                     <input
                       type="text"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
                       onClick={(e) => e.stopPropagation()}
-                      className="w-full bg-white dark:bg-gray-800 px-1.5 py-0.5 rounded text-xs border border-nova-accent focus:outline-none"
+                      className="w-full bg-transparent px-1 py-0.5 rounded text-[12px] border border-nova-accent/50 focus:outline-none"
                     />
                   ) : (
-                    <span className="truncate text-xs">{conv.title}</span>
+                    <span className="truncate font-medium">{conv.title}</span>
                   )}
                 </div>
 
-                {/* Hover actions */}
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-1.5 flex-shrink-0">
+                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
                   {isEditing ? (
                     <>
                       <button
-                         type="button"
+                        type="button"
                         onClick={(e) => handleSaveRename(conv.id, e)}
-                        className="p-0.5 text-green-500 hover:bg-green-50 dark:hover:bg-green-950/20 rounded"
+                        className="p-1 text-emerald-500 hover:bg-emerald-500/10 rounded-md"
                       >
                         <Check className="w-3.5 h-3.5" />
                       </button>
                       <button
-                         type="button"
+                        type="button"
                         onClick={handleCancelRename}
-                        className="p-0.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded"
+                        className="p-1 text-red-400 hover:bg-red-500/10 rounded-md"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -172,18 +201,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenSettings, isOpenMobile, 
                   ) : (
                     <>
                       <button
-                         type="button"
-                        onClick={(e) => handleStartRename(conv.id, conv.title, e)}
-                        className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 text-[#6B7280] hover:text-[#374151] dark:hover:text-[#E5E7EB] rounded transition border border-transparent hover:border-gray-300/30"
+                        type="button"
+                        onClick={(e) =>
+                          handleStartRename(conv.id, conv.title, e)
+                        }
+                        className="p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/5 rounded-md transition"
                       >
-                        <Edit3 className="w-3.5 h-3.5 text-current" />
+                        <Edit3 className="w-3.5 h-3.5" />
                       </button>
                       <button
-                         type="button"
+                        type="button"
                         onClick={(e) => handleDelete(conv.id, e)}
-                        className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 text-[#6B7280] hover:text-red-500 rounded transition border border-transparent hover:border-gray-300/30"
+                        className="p-1 text-zinc-400 hover:text-red-500 hover:bg-red-500/10 rounded-md transition"
                       >
-                        <Trash2 className="w-3.5 h-3.5 text-current" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </>
                   )}
@@ -194,71 +225,63 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenSettings, isOpenMobile, 
         )}
       </div>
 
-      {/* Footer User Profile & Settings */}
-        <div className="p-4 border-t border-gray-200 dark:border-gray-800 bg-white/40 dark:bg-gray-900/10 flex flex-col gap-2">
-        
-        {/* Toggle dark/light theme & settings row */}
-        <div className="flex items-center justify-between text-[#6B7280] dark:text-[#D1D5DB]">
+      <div className="p-3 border-t border-black/5 dark:border-white/[0.06] flex flex-col gap-2">
+        <div className="flex items-center justify-between px-0.5">
           <button
             type="button"
             onClick={toggleTheme}
-            className="p-2 rounded-xl hover:bg-gray-150 dark:hover:bg-gray-800 transition active:scale-95 border border-transparent hover:border-gray-300/30"
+            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition"
             title="Toggle theme"
           >
-            {settings?.theme === 'dark' ? <Sun className="w-4.5 h-4.5 text-current" /> : <Moon className="w-4.5 h-4.5 text-current" />}
+            {settings?.theme === 'dark' ? (
+              <Sun className="w-4 h-4" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
           </button>
-
           <button
             type="button"
             onClick={onOpenSettings}
-            className="p-2 rounded-xl hover:bg-gray-150 dark:hover:bg-gray-800 transition active:scale-95 border border-transparent hover:border-gray-300/30"
+            className="p-2 rounded-lg text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition"
             title="Open configuration"
           >
-            <Settings className="w-4.5 h-4.5 text-current" />
+            <Settings className="w-4 h-4" />
           </button>
         </div>
 
-        {/* User Card */}
-        <div className="flex items-center justify-between p-2 rounded-xl bg-gray-100 dark:bg-gray-800/40 border border-gray-200/50 dark:border-gray-700/50 mt-1">
-          <div className="min-w-0 flex-1 pr-2">
-            <p className="text-xs font-semibold truncate text-gray-800 dark:text-gray-200">
-              {user?.email.split('@')[0]}
+        <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-white/70 dark:bg-white/[0.04] ring-1 ring-black/5 dark:ring-white/[0.06]">
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-medium truncate text-zinc-800 dark:text-zinc-100">
+              {user?.email?.split('@')[0]}
             </p>
-            <p className="text-xxs text-[#9CA3AF] dark:text-[#9CA3AF] truncate">
-              {user?.email}
-            </p>
+            <p className="text-[10px] text-zinc-500 truncate">{user?.email}</p>
           </div>
           <button
             type="button"
             onClick={logout}
-            className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/20 text-[#9CA3AF] hover:text-red-500 rounded-lg transition border border-transparent hover:border-red-300/30"
+            className="p-1.5 text-zinc-400 hover:text-red-500 hover:bg-red-500/10 rounded-md transition"
             title="Log out"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
-
     </div>
   );
 
   return (
     <>
-      {/* Desktop view */}
-      <div className="hidden md:block w-72 h-full flex-shrink-0">
+      <div className="hidden md:block w-[260px] h-full flex-shrink-0">
         {sidebarContent}
       </div>
 
-      {/* Mobile view drawer */}
       {isOpenMobile && (
         <div className="fixed inset-0 z-50 md:hidden">
-          {/* Backdrop */}
-          <div 
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+          <div
+            className="fixed inset-0 bg-black/55 backdrop-blur-[2px]"
             onClick={onCloseMobile}
           />
-          {/* Sidebar drawer */}
-          <div className="fixed left-0 top-0 h-full w-[80%] sm:w-[85%] max-w-full bg-white dark:bg-gray-900 shadow-2xl animate-in slide-in-from-left duration-200 z-50">
+          <div className="fixed left-0 top-0 h-full w-[82%] max-w-[280px] shadow-2xl animate-in slide-in-from-left duration-200 z-50">
             {sidebarContent}
           </div>
         </div>

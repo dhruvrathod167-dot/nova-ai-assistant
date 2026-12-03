@@ -30,12 +30,8 @@ interface ChatState {
   fetchModels: () => Promise<void>;
 }
 
-const getApiUrl = () => {
-  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-    return '';
-  }
-  return process.env.NEXT_PUBLIC_API_URL || '';
-};
+/** Same-origin Next.js API routes only — never cross-host. */
+const getApiUrl = () => '';
 
 function authHeaders(token: string, json = false): HeadersInit {
   const headers: Record<string, string> = {

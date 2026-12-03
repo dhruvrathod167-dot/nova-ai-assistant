@@ -5,73 +5,158 @@ import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneLight, oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Message } from '@/types/nova';
-import { Copy, Check, Bot, User, ChevronDown, ChevronUp, FileText } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  Bot,
+  User,
+  ChevronDown,
+  ChevronUp,
+  FileText,
+} from 'lucide-react';
 
 interface MessageItemProps {
   message: Message;
 }
 
-// Custom components for ReactMarkdown
-const components = {
-  code({ node, inline, className, children, ...props }: any) {
+function CodeBlock({
+  language,
+  children,
+}: {
+  language: string;
+  children: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const isDark =
+    typeof document !== 'undefined' &&
+    document.documentElement.classList.contains('dark');
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(children);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+
+  return (
+    <div className="group my-4 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-[#17191F]">
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-700 bg-zinc-100/50 dark:bg-zinc-900/50">
+        <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          {language || 'code'}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-100 rounded-md hover:bg-zinc-200 dark:hover:bg-zinc-800 transition"
+        >
+          {copied ? (
+            <Check className="w-3 h-3 text-emerald-500" />
+          ) : (
+            <Copy className="w-3 h-3" />
+          )}
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      <SyntaxHighlighter
+        style={isDark ? oneDark : oneLight}
+        language={language}
+        PreTag="div"
+        customStyle={{
+          margin: 0,
+          padding: '0.875rem 1rem',
+          borderRadius: 0,
+          fontSize: '0.8125rem',
+          lineHeight: 1.55,
+          background: 'transparent',
+          overflowX: 'auto',
+          // Force code text colors for better visibility
+          color: isDark ? '#e2e8f0' : '#1e293b',
+        }}
+      >
+        {children}
+      </SyntaxHighlighter>
+    </div>
+  );
+}
+
+const markdownComponents = {
+  code({ inline, className, children, ...props }: any) {
     const match = /language-(\w+)/.exec(className || '');
     const language = match ? match[1] : '';
-    
-    if (!inline && language) {
+
+    if (!inline && (language || String(children).includes('\n'))) {
       return (
-        <div className="relative my-4">
-          <div className="absolute top-2 right-2 z-50 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button
-              onClick={() => navigator.clipboard.writeText(String(children).replace(/\n$/, ''))}
-              className="px-2 py-1 text-xs bg-gray-800 dark:bg-gray-700 text-white rounded hover:bg-gray-700 dark:hover:bg-gray-600 transition-colors"
-            >
-              Copy
-            </button>
-          </div>
-          <SyntaxHighlighter
-            style={document.documentElement.classList.contains('dark') ? oneDark : oneLight}
-            language={language}
-            PreTag="div"
-            customStyle={{
-              margin: '0.75rem 0',
-              borderRadius: '0.5rem',
-              fontSize: '0.75em sm:0.875em',
-              lineHeight: '1.5',
-              background: document.documentElement.classList.contains('dark') ? '#0f172a' : '#f8fafc',
-              color: document.documentElement.classList.contains('dark') ? '#f1f5f9' : '#1e293b',
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
-              overflowX: 'auto',
-              overflowY: 'visible',
-              wordBreak: 'normal',
-              overflowWrap: 'normal',
-              maxWidth: '100%',
-              WebkitOverflowScrolling: 'touch',
-            }}
-            {...props}
-          >
-            {String(children).replace(/\n$/, '')}
-          </SyntaxHighlighter>
-        </div>
+        <CodeBlock language={language || 'text'}>
+          {String(children).replace(/\n$/, '')}
+        </CodeBlock>
       );
     }
-    
+
     return (
-      <code className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-200 text-sm font-mono break-all" {...props}>
+      <code
+        className="px-1.5 py-0.5 rounded-md bg-zinc-100 dark:bg-white/[0.06] text-[0.85em] font-mono text-zinc-800 dark:text-zinc-200 border border-black/5 dark:border-white/[0.06]"
+        {...props}
+      >
         {children}
       </code>
     );
   },
-  pre({ children }: any) {
-    return <div className="my-4 overflow-x-auto overflow-y-visible">{children}</div>;
-  },
+  h1: ({ children }: any) => (
+    <h1 className="text-xl font-semibold tracking-tight mt-5 mb-2 text-zinc-900 dark:text-zinc-50">
+      {children}
+    </h1>
+  ),
+  h2: ({ children }: any) => (
+    <h2 className="text-lg font-semibold tracking-tight mt-4 mb-2 text-zinc-900 dark:text-zinc-50">
+      {children}
+    </h2>
+  ),
+  h3: ({ children }: any) => (
+    <h3 className="text-base font-semibold mt-3 mb-1.5 text-zinc-900 dark:text-zinc-100">
+      {children}
+    </h3>
+  ),
+  p: ({ children }: any) => (
+    <p className="my-2.5 leading-7 text-[14px] text-zinc-700 dark:text-zinc-200">
+      {children}
+    </p>
+  ),
+  ul: ({ children }: any) => (
+    <ul className="my-2.5 ml-5 list-disc space-y-1.5 text-[14px] text-zinc-700 dark:text-zinc-200">
+      {children}
+    </ul>
+  ),
+  ol: ({ children }: any) => (
+    <ol className="my-2.5 ml-5 list-decimal space-y-1.5 text-[14px] text-zinc-700 dark:text-zinc-200">
+      {children}
+    </ol>
+  ),
+  li: ({ children }: any) => <li className="leading-7 pl-0.5">{children}</li>,
+  a: ({ href, children }: any) => (
+    <a
+      href={href}
+      className="text-nova-accent underline-offset-2 hover:underline"
+      target="_blank"
+      rel="noreferrer"
+    >
+      {children}
+    </a>
+  ),
+  blockquote: ({ children }: any) => (
+    <blockquote className="my-3 border-l-2 border-nova-accent/40 pl-3 text-zinc-600 dark:text-zinc-400 italic">
+      {children}
+    </blockquote>
+  ),
+  pre: ({ children }: any) => <>{children}</>,
 };
 
 export const MessageItem: React.FC<MessageItemProps> = ({ message }) => {
   const { sender, content, citations } = message;
   const isAssistant = sender === 'assistant';
-  
+
   const [copied, setCopied] = useState(false);
-  const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(null);
+  const [activeCitationIndex, setActiveCitationIndex] = useState<number | null>(
+    null
+  );
 
   const handleCopy = async () => {
     try {
@@ -84,89 +169,101 @@ export const MessageItem: React.FC<MessageItemProps> = ({ message }) => {
   };
 
   const toggleCitation = (idx: number) => {
-    if (activeCitationIndex === idx) {
-      setActiveCitationIndex(null);
-    } else {
-      setActiveCitationIndex(idx);
-    }
+    setActiveCitationIndex((prev) => (prev === idx ? null : idx));
   };
 
-  return (
-    <div className={`flex w-full py-6 px-4 md:px-6 gap-4 border-b border-gray-150/40 dark:border-gray-800/30 min-w-0 ${
-      isAssistant ? 'bg-gray-50/30 dark:bg-sidebarbg-dark/10' : 'bg-transparent'
-    }`}>
-      
-      {/* Avatar */}
-      <div className={`flex-shrink-0 w-8 h-8 rounded-xl flex items-center justify-center shadow-sm ${
-        isAssistant 
-          ? 'bg-nova-accent/15 text-nova-accent border border-nova-accent/25' 
-          : 'bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-300/20'
-      }`}>
-        {isAssistant ? <Bot className="w-4.5 h-4.5" /> : <User className="w-4.5 h-4.5" />}
-      </div>
+  const isThinking =
+    isAssistant && (content === 'Thinking...' || content === '');
 
-      {/* Message Body Content */}
-      <div className="flex-1 min-w-0 flex flex-col gap-3 break-words overflow-visible">
-        {/* Author header */}
-        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-          <span className="font-semibold text-gray-700 dark:text-gray-300">
-            {isAssistant ? 'NOVA AI' : 'You'}
-          </span>
-          <div className="flex items-center gap-1.5 opacity-70 hover:opacity-100 transition-opacity">
+  return (
+    <div
+      className={`w-full py-5 sm:py-6 ${
+        isAssistant ? 'bg-transparent' : 'bg-transparent'
+      }`}
+    >
+      <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 flex gap-3 sm:gap-3.5 min-w-0">
+        <div
+          className={`flex-shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center ${
+            isAssistant
+              ? 'bg-nova-accent/15 text-nova-accent ring-1 ring-nova-accent/20'
+              : 'bg-zinc-200/80 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 ring-1 ring-black/5 dark:ring-white/[0.06]'
+          }`}
+        >
+          {isAssistant ? (
+            <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          ) : (
+            <User className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          )}
+        </div>
+
+        <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-zinc-800 dark:text-zinc-200">
+              {isAssistant ? 'NOVA AI' : 'You'}
+            </span>
             <button
               type="button"
               onClick={handleCopy}
-              className="p-1.5 hover:bg-gray-200/50 dark:hover:bg-gray-800/50 rounded-lg transition border border-transparent hover:border-gray-300/30"
-              title="Copy response"
+              className="p-1 rounded-md text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition opacity-60 hover:opacity-100"
+              title="Copy"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5 text-[#6B7280] dark:text-[#D1D5DB]" />}
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-500" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
             </button>
           </div>
-        </div>
 
-        {/* Text Markdown Render */}
-        <div className={`prose dark:prose-invert max-w-none text-sm leading-relaxed text-gray-800 dark:text-gray-100 break-word overflow-wrap-anywhere ${
-          isAssistant && (content === 'Thinking...' || content === '') ? 'streaming-cursor italic text-gray-500' : ''
-        }`}>
-          <ReactMarkdown components={components}>
-            {content || (isAssistant ? 'Thinking...' : '')}
-          </ReactMarkdown>
-        </div>
-
-        {/* Citations references */}
-        {isAssistant && citations && citations.length > 0 && (
-          <div className="mt-4 border-t border-gray-300/50 dark:border-gray-700/50 pt-3 flex flex-col gap-2">
-            <span className="text-xxs font-bold uppercase tracking-wider text-[#9CA3AF] dark:text-[#9CA3AF] flex items-center gap-1">
-              <FileText className="w-3.5 h-3.5 text-[#9CA3AF]" /> Sources used in response
-            </span>
-            <div className="flex flex-col gap-1.5">
-              {citations.map((cite, idx) => {
-                const isOpen = activeCitationIndex === idx;
-                return (
-                  <div 
-                    key={idx} 
-                    className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-800/60 overflow-hidden transition"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleCitation(idx)}
-                      className="flex items-center justify-between w-full px-3 py-2 text-xs font-medium text-[#374151] dark:text-[#E5E7EB] hover:bg-gray-100/50 dark:hover:bg-gray-800/40 transition border border-transparent hover:border-gray-300/30"
-                    >
-                      <span className="truncate">{cite.filename}</span>
-                      {isOpen ? <ChevronUp className="w-3.5 h-3.5 text-[#374151] dark:text-[#E5E7EB]" /> : <ChevronDown className="w-3.5 h-3.5 text-[#374151] dark:text-[#E5E7EB]" />}
-                    </button>
-                    {isOpen && (
-                      <div className="px-3 pb-3 pt-1 text-xxs leading-relaxed font-mono text-[#6B7280] dark:text-[#D1D5DB] whitespace-pre-wrap border-t border-gray-200/50 dark:border-gray-700/50">
-                        {cite.snippet}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+          <div
+            className={`nova-prose max-w-none break-words ${
+              isThinking
+                ? 'streaming-cursor italic text-zinc-500 text-[14px]'
+                : ''
+            }`}
+          >
+            <ReactMarkdown components={markdownComponents}>
+              {content || (isAssistant ? 'Thinking...' : '')}
+            </ReactMarkdown>
           </div>
-        )}
 
+          {isAssistant && citations && citations.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-black/5 dark:border-white/[0.06] flex flex-col gap-2">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500 flex items-center gap-1">
+                <FileText className="w-3.5 h-3.5" /> Sources
+              </span>
+              <div className="flex flex-col gap-1.5">
+                {citations.map((cite, idx) => {
+                  const isOpen = activeCitationIndex === idx;
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-lg border border-black/5 dark:border-white/[0.07] bg-black/[0.015] dark:bg-white/[0.02] overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleCitation(idx)}
+                        className="flex items-center justify-between w-full px-3 py-2 text-[12px] font-medium text-zinc-700 dark:text-zinc-300 hover:bg-black/[0.02] dark:hover:bg-white/[0.03] transition"
+                      >
+                        <span className="truncate">{cite.filename}</span>
+                        {isOpen ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      {isOpen && (
+                        <div className="px-3 pb-3 pt-1 text-[11px] leading-relaxed font-mono text-zinc-500 whitespace-pre-wrap border-t border-black/5 dark:border-white/[0.06]">
+                          {cite.snippet}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

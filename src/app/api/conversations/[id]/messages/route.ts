@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/auth';
+import { ensureDb } from '@/lib/ensure-db';
 
 function serializeMessage(message: {
   id: string;
@@ -37,6 +38,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    await ensureDb();
     const user = await getUserFromRequest(request);
     if (!user) {
       return NextResponse.json({ detail: 'Unauthorized' }, { status: 401 });

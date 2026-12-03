@@ -8,19 +8,44 @@ interface AuthState {
   isInitialized: boolean;
   error: string | null;
   login: (email: string, password: string) => Promise<boolean>;
-  register: (email: string, password: string) => Promise<boolean>;
+  register: (email: string, password: string, name?: string) => Promise<boolean>;
   logout: () => void;
   initialize: () => Promise<void>;
   clearError: () => void;
+  setError: (error: string | null) => void;
 }
 
-const getApiUrl = () => {
-  // For local development, use same-origin API routes
-  if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-    return ''; // Use relative URLs for same-origin requests
+/**
+ * NOVA AI is a single Next.js app: API routes are always same-origin.
+ * Never fall back to another Render host (that caused production CORS/network failures).
+ */
+const getApiUrl = () => '';
+
+const REQUEST_TIMEOUT_MS = 20000;
+
+function authUrl(path: string) {
+  const base = getApiUrl();
+  return base ? `${base}${path}` : path;
+}
+
+async function parseJsonSafe(response: Response): Promise<Record<string, unknown>> {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return {
+      detail: text.slice(0, 200) || `Unexpected server response (${response.status})`,
+    };
   }
-  return process.env.NEXT_PUBLIC_API_URL || 'https://nova-ai-assistant-3.onrender.com';
-};
+}
+
+function connectionErrorMessage(err: unknown): string {
+  if (err instanceof DOMException && err.name === 'AbortError') {
+    return 'Server took too long to respond. Please try again.';
+  }
+  return 'Server connection failed. Please check your connection and try again.';
+}
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   token: null,
@@ -30,6 +55,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   error: null,
 
   clearError: () => set({ error: null }),
+  setError: (error) => set({ error }),
 
   initialize: async () => {
     try {
@@ -54,34 +80,41 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ token: storedToken });
       }
 
-      const apiUrl = getApiUrl();
-      const url = apiUrl ? `${apiUrl}/api/auth/me` : '/api/auth/me';
-      const response = await fetch(url, {
-        credentials: 'include',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      if (response.ok) {
-        const user = await response.json();
-        set({
-          token,
-          user,
-          isAuthenticated: true,
-          isInitialized: true,
-          error: null,
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+      try {
+        const response = await fetch(authUrl('/api/auth/me'), {
+          credentials: 'include',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          signal: controller.signal,
         });
-      } else {
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('nova_auth_token');
+
+        if (response.ok) {
+          const user = (await parseJsonSafe(response)) as unknown as User;
+          set({
+            token,
+            user,
+            isAuthenticated: true,
+            isInitialized: true,
+            error: null,
+          });
+        } else {
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem('nova_auth_token');
+          }
+          set({
+            token: null,
+            user: null,
+            isAuthenticated: false,
+            isInitialized: true,
+            error: null,
+          });
         }
-        set({
-          token: null,
-          user: null,
-          isAuthenticated: false,
-          isInitialized: true,
-          error: null,
-        });
+      } finally {
+        clearTimeout(timeoutId);
       }
     } catch (err) {
       console.error('Failed to validate token:', err);
@@ -91,87 +124,126 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   login: async (email, password) => {
     set({ error: null });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
     try {
-      const apiUrl = getApiUrl();
-      const url = apiUrl ? `${apiUrl}/api/auth/login` : '/api/auth/login';
-      const response = await fetch(url, {
+      const response = await fetch(authUrl('/api/auth/login'), {
         method: 'POST',
         credentials: 'include',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), password })
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+        signal: controller.signal,
       });
-      
-      const data = await response.json();
+
+      const data = await parseJsonSafe(response);
       if (!response.ok) {
-        set({ error: data.detail || 'Login failed' });
+        set({
+          error:
+            (typeof data.detail === 'string' && data.detail) ||
+            (typeof data.error === 'string' && data.error) ||
+            `Sign in failed (${response.status})`,
+        });
         return false;
       }
-      
+
+      const accessToken = data.access_token;
+      if (typeof accessToken !== 'string' || !accessToken) {
+        set({ error: 'Sign in succeeded but no access token was returned.' });
+        return false;
+      }
+
       if (typeof window !== 'undefined') {
-        localStorage.setItem('nova_auth_token', data.access_token);
+        localStorage.setItem('nova_auth_token', accessToken);
       }
       set({
-        token: data.access_token,
-        user: data.user || null,
+        token: accessToken,
+        user: (data.user as User) || null,
         isAuthenticated: true,
+        isInitialized: true,
+        error: null,
       });
-      await get().initialize();
       return true;
     } catch (err) {
       console.error('Authentication failed:', err);
-      set({ error: 'Authentication failed. Please check your connection and try again.' });
+      set({ error: connectionErrorMessage(err) });
       return false;
+    } finally {
+      clearTimeout(timeoutId);
     }
   },
 
-  register: async (email, password) => {
+  register: async (email, password, name) => {
     set({ error: null });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
     try {
-      const apiUrl = getApiUrl();
-      const url = apiUrl ? `${apiUrl}/api/auth/register` : '/api/auth/register';
-      const response = await fetch(url, {
+      const payload: Record<string, string> = {
+        email: email.trim().toLowerCase(),
+        password,
+      };
+      if (name?.trim()) {
+        payload.name = name.trim();
+      }
+
+      const response = await fetch(authUrl('/api/auth/register'), {
         method: 'POST',
         credentials: 'include',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), password })
+        body: JSON.stringify(payload),
+        signal: controller.signal,
       });
-      
-      const data = await response.json();
+
+      const data = await parseJsonSafe(response);
       if (!response.ok) {
-        set({ error: data.detail || 'Registration failed' });
+        set({
+          error:
+            (typeof data.detail === 'string' && data.detail) ||
+            (typeof data.error === 'string' && data.error) ||
+            `Registration failed (${response.status})`,
+        });
         return false;
       }
 
-      // Auto-login after successful registration when token is returned
-      if (data.access_token) {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('nova_auth_token', data.access_token);
-        }
-        set({
-          token: data.access_token,
-          user: data.user || null,
-          isAuthenticated: true,
-        });
-        await get().initialize();
+      const accessToken = data.access_token;
+      if (typeof accessToken !== 'string' || !accessToken) {
+        set({ error: 'Account created, but no session token was returned. Please sign in.' });
+        return false;
       }
+
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('nova_auth_token', accessToken);
+      }
+      set({
+        token: accessToken,
+        user: (data.user as User) || null,
+        isAuthenticated: true,
+        isInitialized: true,
+        error: null,
+      });
       return true;
     } catch (err) {
-      set({ error: 'Server connection failed' });
+      console.error('Registration failed:', err);
+      set({ error: connectionErrorMessage(err) });
       return false;
+    } finally {
+      clearTimeout(timeoutId);
     }
   },
 
   logout: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('nova_auth_token');
-      const apiUrl = getApiUrl();
-      const url = apiUrl ? `${apiUrl}/api/auth/logout` : '/api/auth/logout';
-      void fetch(url, { method: 'POST', credentials: 'include' });
+      void fetch(authUrl('/api/auth/logout'), {
+        method: 'POST',
+        credentials: 'include',
+      });
     }
     set({ token: null, user: null, isAuthenticated: false, error: null });
-  }
+  },
 }));

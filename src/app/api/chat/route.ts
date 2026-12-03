@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest } from '@/lib/auth';
 import { getDefaultModel, isValidModel } from '@/lib/models';
+import { ensureDb } from '@/lib/ensure-db';
 
 interface OpenRouterMessage {
   role: 'system' | 'user' | 'assistant';
@@ -14,7 +15,7 @@ async function callOpenRouterAI(
   temperature: number,
   maxTokens: number
 ): Promise<string> {
-  const apiKey = process.env.OPENROUTER_API_KEY;
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   if (!apiKey) {
     throw new Error('OpenRouter API key is not configured');
   }
@@ -49,7 +50,8 @@ async function callOpenRouterAI(
     clearTimeout(timeoutId);
 
     const rawText = await response.text();
-    console.log('OpenRouter status:', response.status);
+    // Never log the API key or Authorization header — status only.
+    console.log('OpenRouter status:', response.status, 'model:', model);
 
     if (!response.ok) {
       throw new Error(`OpenRouter status: ${response.status}`);
@@ -81,6 +83,7 @@ async function callOpenRouterAI(
 
 export async function POST(request: NextRequest) {
   try {
+    await ensureDb();
     const user = await getUserFromRequest(request);
     if (!user) {
       return NextResponse.json(

@@ -38,20 +38,20 @@ const config: Config = {
   				foreground: 'hsl(var(--accent-foreground))'
   			},
         chatbg: {
-          light: '#FFFFFF',
-          dark: '#0E1118',
+          light: '#F7F8FA',
+          dark: '#0A0B0E',
         },
         sidebarbg: {
-          light: '#F3F4F6',
-          dark: '#171C26',
+          light: '#EEF0F3',
+          dark: '#0F1115',
         },
         panelbg: {
-          light: '#E5E7EB',
-          dark: '#202736',
+          light: '#E8EAED',
+          dark: '#161A22',
         },
         'nova-accent': {
-          DEFAULT: '#6366F1',
-          hover: '#4F46E5',
+          DEFAULT: '#6E74F0',
+          hover: '#575DE6',
         },
   			destructive: {
   				DEFAULT: 'hsl(var(--destructive))',

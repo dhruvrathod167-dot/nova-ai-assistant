@@ -2,7 +2,14 @@
 
 import React, { useRef, useState, useEffect } from 'react';
 import { useChatStore } from '@/stores/nova-chat';
-import { Paperclip, X, AlertCircle, Sparkles, StopCircle, ArrowUp } from 'lucide-react';
+import {
+  Paperclip,
+  X,
+  AlertCircle,
+  Sparkles,
+  StopCircle,
+  ArrowUp,
+} from 'lucide-react';
 
 export const ChatComposer: React.FC = () => {
   const {
@@ -51,7 +58,8 @@ export const ChatComposer: React.FC = () => {
     try {
       await sendMessage(messageContent);
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to send message';
+      const message =
+        err instanceof Error ? err.message : 'Failed to send message';
       setError(message);
     }
   };
@@ -89,22 +97,24 @@ export const ChatComposer: React.FC = () => {
   const selectedModelName =
     models.find((m) => m.id === selectedModelId)?.name || selectedModelId;
 
+  const canSend = Boolean(input.trim() || uploadedFiles.length > 0);
+
   return (
-    <div className="w-full flex flex-col gap-3 p-3 sm:p-4 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 pb-4 sm:pb-4">
+    <div className="w-full mx-auto max-w-3xl flex flex-col gap-2.5 px-3 sm:px-6 pt-3 pb-3 sm:pb-4">
       {uploadedFiles.length > 0 && (
-        <div className="flex flex-wrap gap-2 px-1">
+        <div className="flex flex-wrap gap-2">
           {uploadedFiles.map((file) => (
             <div
               key={file.id}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 text-xs border border-gray-200 dark:border-gray-800 animate-in fade-in slide-in-from-bottom-2 duration-100"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-white/[0.05] text-[12px] border border-black/5 dark:border-white/[0.07]"
             >
-              <span className="font-medium text-gray-700 dark:text-gray-200 truncate max-w-[180px]">
+              <span className="font-medium text-zinc-700 dark:text-zinc-200 truncate max-w-[160px]">
                 {file.filename}
               </span>
               <button
                 type="button"
                 onClick={() => removeUploadedFile(file.id)}
-                className="p-0.5 text-gray-400 hover:text-red-500 rounded-md transition"
+                className="p-0.5 text-zinc-400 hover:text-red-500 rounded transition"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -114,13 +124,13 @@ export const ChatComposer: React.FC = () => {
       )}
 
       {error && (
-        <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 dark:bg-red-950/20 text-red-500 text-xs border border-red-200 dark:border-red-900/30">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{error}</span>
+        <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 dark:bg-red-950/30 text-red-500 text-[12px] border border-red-200/70 dark:border-red-900/40">
+          <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+          <span className="flex-1">{error}</span>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="ml-auto text-red-400 hover:text-red-600"
+            className="text-red-400 hover:text-red-600"
           >
             <X className="w-3 h-3" />
           </button>
@@ -129,20 +139,20 @@ export const ChatComposer: React.FC = () => {
 
       <form
         onSubmit={handleSend}
-        className="relative flex flex-col w-full rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus-within:ring-2 focus-within:ring-nova-accent/35 focus-within:border-nova-accent transition-all duration-150"
+        className="relative flex flex-col w-full rounded-2xl border border-black/8 dark:border-white/[0.09] bg-white dark:bg-[#12151B] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_rgba(0,0,0,0.04)] dark:shadow-[0_1px_0_rgba(255,255,255,0.04)_inset,0_8px_28px_rgba(0,0,0,0.35)] focus-within:border-nova-accent/45 focus-within:ring-2 focus-within:ring-nova-accent/15 transition-all duration-200"
       >
         <textarea
           ref={textareaRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Ask NOVA AI anything..."
+          placeholder="Message NOVA AI..."
           rows={1}
-          className="w-full pl-3 sm:pl-4 pr-14 sm:pr-16 pt-3 pb-4 sm:pb-12 bg-transparent text-gray-900 dark:text-gray-100 placeholder-gray-400 text-sm focus:outline-none resize-none min-h-[52px] max-h-32"
+          className="w-full pl-3.5 sm:pl-4 pr-12 sm:pr-14 pt-3.5 pb-12 bg-transparent text-[14px] leading-6 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none resize-none min-h-[52px] max-h-40"
         />
 
-        <div className="absolute left-3 sm:left-3 bottom-4 sm:bottom-3 right-12 sm:right-3 flex items-center justify-between pointer-events-none">
-          <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <div className="absolute left-2.5 sm:left-3 bottom-2.5 right-2.5 sm:right-3 flex items-center justify-between pointer-events-none">
+          <div className="flex items-center gap-1 sm:gap-1.5 pointer-events-auto min-w-0">
             <input
               type="file"
               ref={fileInputRef}
@@ -154,26 +164,27 @@ export const ChatComposer: React.FC = () => {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={isUploading}
-              className={`p-1.5 sm:p-2 rounded-xl text-[#6B7280] hover:text-[#374151] hover:bg-gray-200/60 dark:hover:bg-gray-800 transition ${isUploading ? 'opacity-50' : ''} border border-transparent hover:border-gray-300/50`}
+              className={`p-2 rounded-lg text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.05] transition ${
+                isUploading ? 'opacity-50' : ''
+              }`}
               title="Attach Document (PDF, TXT, DOCX, MD)"
             >
               <Paperclip
-                className={`w-4 h-4 ${isUploading ? 'animate-pulse' : ''} text-current`}
+                className={`w-4 h-4 ${isUploading ? 'animate-pulse' : ''}`}
               />
             </button>
 
-            {/* Always-visible model selector once models are loaded */}
             {models.length > 0 ? (
-              <div className="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-xs font-semibold text-[#6B7280] dark:text-[#D1D5DB] min-w-fit max-w-[220px]">
-                <Sparkles className="w-3 h-3 text-[#C9A96E] flex-shrink-0" />
-                <span className="hidden sm:inline text-[10px] uppercase tracking-wide text-gray-400">
-                  Model:
+              <div className="flex items-center gap-1.5 min-w-0 max-w-[190px] sm:max-w-[240px] h-8 px-2 rounded-lg bg-zinc-50 dark:bg-white/[0.04] border border-black/5 dark:border-white/[0.07] text-[12px] text-zinc-600 dark:text-zinc-300">
+                <Sparkles className="w-3 h-3 text-nova-accent flex-shrink-0" />
+                <span className="hidden sm:inline text-[10px] uppercase tracking-wide text-zinc-400 flex-shrink-0">
+                  Model
                 </span>
                 <select
                   value={selectedModelId}
                   onChange={handleModelChange}
                   aria-label={`Model: ${selectedModelName}`}
-                  className="bg-transparent focus:outline-none cursor-pointer font-sans pr-1 text-current truncate max-w-[140px]"
+                  className="bg-transparent focus:outline-none cursor-pointer font-medium truncate min-w-0 flex-1 pr-0.5 text-zinc-700 dark:text-zinc-200"
                 >
                   {models.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -183,37 +194,37 @@ export const ChatComposer: React.FC = () => {
                 </select>
               </div>
             ) : (
-              <div className="flex items-center gap-1 px-2 py-1 rounded-xl border border-dashed border-gray-300 text-[10px] text-gray-400">
+              <div className="flex items-center gap-1 h-8 px-2 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 text-[11px] text-zinc-400">
                 <Sparkles className="w-3 h-3" />
                 Loading models...
               </div>
             )}
           </div>
 
-          <div className="pointer-events-auto">
+          <div className="pointer-events-auto flex-shrink-0">
             {isGenerating ? (
               <button
                 type="button"
                 onClick={stopGeneration}
-                className="flex items-center justify-center w-9 sm:w-8 h-9 sm:h-8 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white shadow-lg shadow-[#DC2626]/30 active:scale-95 transition-all duration-200 border border-[#DC2626]/20"
+                className="flex items-center justify-center w-8 h-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 dark:bg-zinc-200 dark:hover:bg-white text-white dark:text-zinc-900 active:scale-95 transition-all duration-150"
                 title="Stop generation"
               >
-                <StopCircle className="w-5 h-5 sm:w-4.5 sm:h-4.5 text-white" />
+                <StopCircle className="w-4 h-4" />
               </button>
             ) : (
               <button
                 type="submit"
-                disabled={!input.trim() && uploadedFiles.length === 0}
-                className="flex items-center justify-center w-9 sm:w-8 h-9 sm:h-8 rounded-xl bg-[#C9A96E] hover:bg-[#B8860B] text-white shadow-lg shadow-[#C9A96E]/30 active:scale-95 disabled:opacity-50 disabled:hover:bg-[#C9A96E] disabled:active:scale-100 transition-all duration-150 border border-[#C9A96E]/20"
+                disabled={!canSend}
+                className="flex items-center justify-center w-8 h-8 rounded-lg bg-nova-accent hover:bg-nova-accent-hover text-white shadow-sm shadow-nova-accent/25 active:scale-95 disabled:opacity-35 disabled:hover:bg-nova-accent disabled:shadow-none disabled:active:scale-100 transition-all duration-150"
               >
-                <ArrowUp className="w-5 h-5 sm:w-4.5 sm:h-4.5 text-white" />
+                <ArrowUp className="w-4 h-4" />
               </button>
             )}
           </div>
         </div>
       </form>
 
-      <div className="text-center text-xxs text-gray-500 dark:text-gray-400 px-4">
+      <div className="text-center text-[10px] text-zinc-400 dark:text-zinc-500 px-2">
         NOVA AI can make mistakes. Verify important information.
       </div>
     </div>
